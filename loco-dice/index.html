@@ -266,8 +266,18 @@ function parseLayout(headers, prices) {
   for (let i = 3; i < fin; i++) {
     const nombre = String(headers[i] || '').trim();
     if (!nombre) continue;
-    cols.push({ col: i, nombre, precio: parsePesos(prices[i]) });
+    cols.push({ col: i, nombre, base: nombre, precio: parsePesos(prices[i]) });
   }
+  // Si dos columnas tienen el mismo nombre (ej. mismo ticket a otro precio), se distinguen por precio
+  const repetidos = {};
+  cols.forEach(c => { repetidos[c.base.toUpperCase()] = (repetidos[c.base.toUpperCase()] || 0) + 1; });
+  cols.forEach(c => {
+    if (repetidos[c.base.toUpperCase()] > 1) {
+      const bp = /\s*-\s*BP\s*$/i.test(c.base);
+      const sinBP = c.base.replace(/\s*-\s*BP\s*$/i, '');
+      c.nombre = sinBP + ' ($' + Math.round(c.precio).toLocaleString('es-AR') + ')' + (bp ? ' - BP' : '');
+    }
+  });
   return { cols, servicio: idxServicio };
 }
 
@@ -282,10 +292,10 @@ function buildDashboard(tipos, diarias) {
 
   const tipoMap = {};
   CONFIG.COL_TICKETS.forEach(ct => {
-    tipoMap[ct.nombre] = {
+    tipoMap[ct.col] = {
       nombre: ct.nombre,
       precio: ct.precio,
-      max: tipoMaxMap[ct.nombre.toUpperCase()] || 999,
+      max: tipoMaxMap[ct.base.toUpperCase()] || 999,
       vendidos: 0,
       recaudacion: 0,
       // Packs (ej. "BLACK FRIDAY 1+1+1 (3tickets)"): 1 ticket vendido = 3 personas
@@ -314,8 +324,8 @@ function buildDashboard(tipos, diarias) {
       const qty = parseFloat(row[ct.col]) || 0;
       if (!qty) return;
       const subtotal = qty * ct.precio;
-      tipoMap[ct.nombre].vendidos += qty;
-      tipoMap[ct.nombre].recaudacion += subtotal;
+      tipoMap[ct.col].vendidos += qty;
+      tipoMap[ct.col].recaudacion += subtotal;
       entradas.push({ nombre: ct.nombre, precio: ct.precio, qty, subtotal });
     });
 
@@ -361,7 +371,7 @@ function buildDashboard(tipos, diarias) {
   `;
 
   // ── Dona + Barras ──
-  const tiposArr = CONFIG.COL_TICKETS.map(ct => tipoMap[ct.nombre]).filter(t => t.vendidos > 0).sort((a,b) => b.vendidos - a.vendidos);
+  const tiposArr = CONFIG.COL_TICKETS.map(ct => tipoMap[ct.col]).filter(t => t.vendidos > 0).sort((a,b) => b.vendidos - a.vendidos);
   const labels = tiposArr.map(t => t.nombre);
   const cantidades = tiposArr.map(t => t.vendidos);
   const colores = tiposArr.map((_, i) => COLORS[i % COLORS.length]);
@@ -388,7 +398,7 @@ function buildDashboard(tipos, diarias) {
   });
 
   // ── Ocupación por tipo (solo tipos con capacidad real, no Acceso S/Cargo) ──
-  document.getElementById('progress-section').innerHTML = CONFIG.COL_TICKETS.map(ct => tipoMap[ct.nombre])
+  document.getElementById('progress-section').innerHTML = CONFIG.COL_TICKETS.map(ct => tipoMap[ct.col])
     .filter(t => t.vendidos > 0 && t.max < 900)
     .sort((a, b) => (a.vendidos >= a.max ? 1 : 0) - (b.vendidos >= b.max ? 1 : 0))
     .map(t => {
