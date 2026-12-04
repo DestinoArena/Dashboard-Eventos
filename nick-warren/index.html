@@ -204,25 +204,27 @@ const CONFIG = {
   SHEET_ID: '1IG7qCKpO3Fw4w_HYhgRGmTmlqCdupnZY2D9YQ7qbUqk',
   REFRESH_SEG: 60,
   // Columnas de "Ventas Diarias" (índice dentro de la fila fetch-eada, A=0)
-  // A=Fecha(0) B=Total(1) C=Total Ingresos base(2) D..O=tipos(3..14) P..R=Acceso S/Cargo(15..17) S=Service Charge(18)
+  // A=Fecha(0) B=Total(1) C=Total Ingresos base(2) D..Q=tipos(3..16) R..T=Acceso S/Cargo(17..19) U=Service Charge(20)
   COL_TICKETS: [
     { col: 3,  nombre: 'VIP Standing - Tanda 1',         precio: 65000 },
-    { col: 4,  nombre: 'VIP Standing - Tanda 2',         precio: 95000 },
-    { col: 5,  nombre: 'Early Bird General',             precio: 30000 },
-    { col: 6,  nombre: 'General Tanda 1',                precio: 40000 },
-    { col: 7,  nombre: 'General Tanda 2',                precio: 50000 },
-    { col: 8,  nombre: 'General Tanda 3',                precio: 60000 },
-    { col: 9,  nombre: 'VIP Standing - Tanda 1 - BP',    precio: 65000 },
-    { col: 10, nombre: 'VIP Standing - Tanda 2 - BP',    precio: 95000 },
-    { col: 11, nombre: 'Early Bird General - BP',        precio: 30000 },
-    { col: 12, nombre: 'General Tanda 1 - BP',           precio: 40000 },
-    { col: 13, nombre: 'General Tanda 2 - BP',           precio: 50000 },
-    { col: 14, nombre: 'General Tanda 3 - BP',           precio: 60000 },
-    { col: 15, nombre: 'Acceso S/Cargo General',         precio: 0 },
-    { col: 16, nombre: 'Acceso S/Cargo Backstage',       precio: 0 },
-    { col: 17, nombre: 'Acceso S/Cargo - VIP Front',     precio: 0 },
+    { col: 4,  nombre: 'VIP Standing - Tanda 2',         precio: 80000 },
+    { col: 5,  nombre: 'VIP Standing - Tanda 3',         precio: 140000 },
+    { col: 6,  nombre: 'Early Bird General',             precio: 30000 },
+    { col: 7,  nombre: 'General Tanda 1',                precio: 40000 },
+    { col: 8,  nombre: 'General Tanda 2',                precio: 50000 },
+    { col: 9,  nombre: 'General Tanda 3',                precio: 55000 },
+    { col: 10, nombre: 'VIP Standing - Tanda 1 - BP',    precio: 65000 },
+    { col: 11, nombre: 'VIP Standing - Tanda 2 - BP',    precio: 80000 },
+    { col: 12, nombre: 'VIP Standing - Tanda 3 - BP',    precio: 140000 },
+    { col: 13, nombre: 'Early Bird General - BP',        precio: 30000 },
+    { col: 14, nombre: 'General Tanda 1 - BP',           precio: 40000 },
+    { col: 15, nombre: 'General Tanda 2 - BP',           precio: 50000 },
+    { col: 16, nombre: 'General Tanda 3 - BP',           precio: 55000 },
+    { col: 17, nombre: 'Acceso S/Cargo General',         precio: 0 },
+    { col: 18, nombre: 'Acceso S/Cargo Backstage',       precio: 0 },
+    { col: 19, nombre: 'Acceso S/Cargo - VIP Front',     precio: 0 },
   ],
-  COL_SERVICIO: 18, // columna S
+  COL_SERVICIO: 20, // columna U
 };
 
 const SHEET_ID   = CONFIG.SHEET_ID;
@@ -540,7 +542,7 @@ async function loadData() {
   try {
     const [tipos, diarias] = await Promise.all([
       fetchSheet("Dataset Tipos De Tickets!B2:D30"),
-      fetchSheet("Ventas Diarias!A4:S117"),
+      fetchSheet("Ventas Diarias!A4:U117"),
     ]);
     document.getElementById('loading').style.display = 'none';
     document.getElementById('dashboard').style.display = 'block';
