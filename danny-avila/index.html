@@ -204,36 +204,38 @@ const CONFIG = {
   SHEET_ID: '1pXC36kIwzLSahNeFZDEiH73pgdR8Xu-CB-ASPTOD1xs',
   REFRESH_SEG: 60,
   // Columnas de "Ventas Diarias" (índice dentro de la fila fetch-eada, A=0)
-  // A=Fecha(0) B=Total(1) C=Total Ingresos(2) D..F=VIP T1-T3(3..5) G..J=EB/General(6..9)
-  // K=Black Friday $60k(10) L=Black Friday $70k(11)
-  // M..O=VIP T1-T3 BP(12..14) P..S=EB/General BP(15..18) T=Black Friday BP $60k(19) U=Black Friday BP $70k(20)
-  // V..X=Acceso S/Cargo(21..23) Y=Service Charge(24)
+  // A=Fecha(0) B=Total(1) C=Total Ingresos(2) D..G=VIP T1-T4(3..6) H..K=EB/General(7..10)
+  // L=Black Friday $60k(11) M=Black Friday $70k(12)
+  // N..Q=VIP T1-T4 BP(13..16) R..U=EB/General BP(17..20) V=Black Friday BP $60k(21) W=Black Friday BP $70k(22)
+  // X..Z=Acceso S/Cargo(23..25) AA=Service Charge(26)
   // Precios tomados de la fila 3 de "Ventas Diarias" del Sheet de Danny Avila.
   // Los dos Black Friday se llaman igual en el Sheet: se diferencian por precio en el nombre.
   COL_TICKETS: [
-    { col: 6,  nombre: 'Early Bird General',                          precio: 30000 },
-    { col: 7,  nombre: 'General Tanda 1',                             precio: 35000 },
-    { col: 8,  nombre: 'General Tanda 2',                             precio: 40000 },
-    { col: 9,  nombre: 'General Tanda 3',                             precio: 45000 },
-    { col: 10, nombre: 'Black Friday 1+1+1 (3tickets) $60.000',       precio: 60000 },
-    { col: 11, nombre: 'Black Friday 1+1+1 (3tickets) $70.000',       precio: 70000 },
+    { col: 7,  nombre: 'Early Bird General',                          precio: 30000 },
+    { col: 8,  nombre: 'General Tanda 1',                             precio: 35000 },
+    { col: 9,  nombre: 'General Tanda 2',                             precio: 40000 },
+    { col: 10, nombre: 'General Tanda 3',                             precio: 45000 },
+    { col: 11, nombre: 'Black Friday 1+1+1 (3tickets) $60.000',       precio: 60000 },
+    { col: 12, nombre: 'Black Friday 1+1+1 (3tickets) $70.000',       precio: 70000 },
     { col: 3,  nombre: 'VIP Standing - Tanda 1',                      precio: 60000 },
     { col: 4,  nombre: 'VIP Standing - Tanda 2',                      precio: 70000 },
     { col: 5,  nombre: 'VIP Standing - Tanda 3',                      precio: 80000 },
-    { col: 15, nombre: 'Early Bird General - BP',                     precio: 30000 },
-    { col: 16, nombre: 'General Tanda 1 - BP',                        precio: 35000 },
-    { col: 17, nombre: 'General Tanda 2 - BP',                        precio: 40000 },
-    { col: 18, nombre: 'General Tanda 3 - BP',                        precio: 45000 },
-    { col: 19, nombre: 'Black Friday 1+1+1 (3tickets) $60.000 - BP',  precio: 60000 },
-    { col: 20, nombre: 'Black Friday 1+1+1 (3tickets) $70.000 - BP',  precio: 70000 },
-    { col: 12, nombre: 'VIP Standing - Tanda 1 - BP',                 precio: 60000 },
-    { col: 13, nombre: 'VIP Standing - Tanda 2 - BP',                 precio: 70000 },
-    { col: 14, nombre: 'VIP Standing - Tanda 3 - BP',                 precio: 80000 },
-    { col: 21, nombre: 'Acceso S/Cargo General',                      precio: 0 },
-    { col: 22, nombre: 'Acceso S/Cargo Backstage',                    precio: 0 },
-    { col: 23, nombre: 'Acceso S/Cargo - VIP Front',                  precio: 0 },
+    { col: 6,  nombre: 'VIP Standing - Tanda 4',                      precio: 100000 },
+    { col: 17, nombre: 'Early Bird General - BP',                     precio: 30000 },
+    { col: 18, nombre: 'General Tanda 1 - BP',                        precio: 35000 },
+    { col: 19, nombre: 'General Tanda 2 - BP',                        precio: 40000 },
+    { col: 20, nombre: 'General Tanda 3 - BP',                        precio: 45000 },
+    { col: 21, nombre: 'Black Friday 1+1+1 (3tickets) $60.000 - BP',  precio: 60000 },
+    { col: 22, nombre: 'Black Friday 1+1+1 (3tickets) $70.000 - BP',  precio: 70000 },
+    { col: 13, nombre: 'VIP Standing - Tanda 1 - BP',                 precio: 60000 },
+    { col: 14, nombre: 'VIP Standing - Tanda 2 - BP',                 precio: 70000 },
+    { col: 15, nombre: 'VIP Standing - Tanda 3 - BP',                 precio: 80000 },
+    { col: 16, nombre: 'VIP Standing - Tanda 4 - BP',                 precio: 100000 },
+    { col: 23, nombre: 'Acceso S/Cargo General',                      precio: 0 },
+    { col: 24, nombre: 'Acceso S/Cargo Backstage',                    precio: 0 },
+    { col: 25, nombre: 'Acceso S/Cargo - VIP Front',                  precio: 0 },
   ],
-  COL_SERVICIO: 24, // columna Y
+  COL_SERVICIO: 26, // columna AA
 };
 
 const SHEET_ID   = CONFIG.SHEET_ID;
@@ -552,7 +554,7 @@ async function loadData() {
   try {
     const [tipos, diarias] = await Promise.all([
       fetchSheet("Dataset Tipos De Tickets!B2:D30"),
-      fetchSheet("Ventas Diarias!A4:Y117"),
+      fetchSheet("Ventas Diarias!A4:AA117"),
     ]);
     document.getElementById('loading').style.display = 'none';
     document.getElementById('dashboard').style.display = 'block';
