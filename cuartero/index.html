@@ -165,6 +165,7 @@
           <tbody id="tabla-body"></tbody>
         </table>
       </div>
+      <div class="pendiente-note" id="nota-precios"></div>
     </div>
 
     <div class="chart-card" style="margin-bottom:12px;">
@@ -495,6 +496,17 @@ function buildDashboard(tipos, diarias) {
     + `<tr><td style="color:var(--amber);font-style:italic;">Cargo por servicio (15%)</td><td>—</td><td>—</td><td>—</td><td style="font-family:'DM Mono',monospace;color:var(--amber);">${fmt(totalServicio)}</td><td>—</td><td>—</td></tr>`
     + `<tr class="total-row"><td>Total</td><td>—</td><td>${totalTix}</td><td>—</td><td>${fmt(totalRec)}</td><td>—</td><td>—</td></tr>`;
 
+  // ── Nota de precios vigentes (VIP Standing / Opening), tomados de la fila de precios del Sheet ──
+  const preciosNota = [];
+  [['VIP STANDING', 'VIP Standing'], ['OPENING', 'Opening Early Pass']].forEach(([clave, etiqueta]) => {
+    const cols = CONFIG.COL_TICKETS.filter(ct => ct.nombre.toUpperCase().startsWith(clave) && !/-\s*BP\s*$/i.test(ct.nombre) && ct.precio > 0);
+    const vals = [...new Set(cols.map(ct => ct.precio))];
+    if (vals.length) preciosNota.push(etiqueta + ' ' + vals.map(fmt).join(' / '));
+  });
+  document.getElementById('nota-precios').textContent = preciosNota.length
+    ? 'Valores vigentes: ' + preciosNota.join(' · ') + ' (igual en Banco Provincia).'
+    : '';
+
   // ── Tabla detalle por fecha ──
   let htmlDetalle = '';
   dateDetail.forEach(dia => {
@@ -541,7 +553,7 @@ async function loadData() {
   try {
     const [tipos, hoja] = await Promise.all([
       fetchSheet("Dataset Tipos De Tickets!B2:D30"),
-      fetchSheet("Ventas Diarias!A2:AZ45"),
+      fetchSheet("Ventas Diarias!A2:AZ44"),
     ]);
     const layout = parseLayout(hoja[0] || [], hoja[1] || []);
     CONFIG.COL_TICKETS = layout.cols;
