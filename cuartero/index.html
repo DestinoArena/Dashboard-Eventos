@@ -289,6 +289,8 @@ function buildDashboard(tipos, diarias) {
       max: tipoMaxMap[ct.nombre.toUpperCase()] || 999,
       vendidos: 0,
       recaudacion: 0,
+      // Packs (ej. "PACK AMIGOS (3 tickets)"): 1 ticket vendido = 3 personas
+      personas: /1\s*\+\s*1\s*\+\s*1|\(\s*3\s*tickets?\s*\)/i.test(ct.nombre) ? 3 : 1,
     };
   });
 
@@ -332,6 +334,14 @@ function buildDashboard(tipos, diarias) {
     else { stdTix += t.vendidos; stdRec += t.recaudacion; }
   });
 
+  // ── Asistentes esperados (los packs entran con todas sus personas) ──
+  let asistentes = 0, packsVendidos = 0;
+  Object.values(tipoMap).forEach(t => {
+    asistentes += t.vendidos * t.personas;
+    if (t.personas > 1) packsVendidos += t.vendidos;
+  });
+  const extraPacks = asistentes - totalTix;
+
   const masVendido = Object.values(tipoMap).filter(t => t.vendidos > 0).sort((a,b) => b.vendidos - a.vendidos)[0];
   const ticketPromedio = totalTix > 0 ? totalRec / totalTix : 0;
 
@@ -343,10 +353,11 @@ function buildDashboard(tipos, diarias) {
         <div class="tix-row"><span class="tix-label tix-main">Total de tickets</span><span class="tix-num tix-main">${totalTix}</span></div>
         <div class="tix-row"><span class="tix-label tix-sub">Todos los Bancos</span><span class="tix-num tix-sub">${stdTix}</span></div>
         <div class="tix-row"><span class="tix-label tix-sub">Banco Provincia</span><span class="tix-num tix-sub">${bpTix}</span></div>
+        ${extraPacks > 0 ? `<div class="tix-row"><span class="tix-label tix-sub">Asistentes (incl. ${packsVendidos} packs x3)</span><span class="tix-num tix-sub">${asistentes}</span></div>` : ''}
       </div>
     </div>
     <div class="kpi"><div class="kpi-label">Cargo por servicio</div><div class="kpi-value">${fmt(totalServicio)}</div><div class="kpi-sub">15% acumulado</div></div>
-    <div class="kpi"><div class="kpi-label">Precio promedio</div><div class="kpi-value">${fmt(ticketPromedio)}</div><div class="kpi-sub">por ticket</div></div>
+    <div class="kpi"><div class="kpi-label">Precio promedio</div><div class="kpi-value">${fmt(ticketPromedio)}</div><div class="kpi-sub">por ticket${asistentes > 0 && extraPacks > 0 ? ' · ' + fmt(totalRec / asistentes) + ' por asistente' : ''}</div></div>
     <div class="kpi"><div class="kpi-label">Más vendido</div><div class="kpi-value" style="font-size:16px;padding-top:4px;">${masVendido?.nombre||'—'}</div><div class="kpi-sub">${masVendido?.vendidos||0} tickets</div></div>
   `;
 
@@ -498,7 +509,7 @@ function buildDashboard(tipos, diarias) {
 
   // ── Nota de precios vigentes (VIP Standing / Opening), tomados de la fila de precios del Sheet ──
   const preciosNota = [];
-  [['VIP STANDING', 'VIP Standing'], ['OPENING', 'Opening Early Pass']].forEach(([clave, etiqueta]) => {
+  [['VIP STANDING', 'VIP Standing'], ['OPENING', 'Opening Early Pass'], ['PACK AMIGOS', 'Pack Amigos (3 tickets)']].forEach(([clave, etiqueta]) => {
     const cols = CONFIG.COL_TICKETS.filter(ct => ct.nombre.toUpperCase().startsWith(clave) && !/-\s*BP\s*$/i.test(ct.nombre) && ct.precio > 0);
     const vals = [...new Set(cols.map(ct => ct.precio))];
     if (vals.length) preciosNota.push(etiqueta + ' ' + vals.map(fmt).join(' / '));
