@@ -208,6 +208,7 @@ const CONFIG = {
   // (fila 2 = nombre, fila 3 = precio). Si agregás/cambiás una columna o un precio, el dashboard lo toma solo.
   COL_TICKETS: [],
   COL_SERVICIO: -1,
+  COL_ANULADAS: -1,
 };
 
 const SHEET_ID   = CONFIG.SHEET_ID;
@@ -278,7 +279,7 @@ function parseLayout(headers, prices) {
       c.nombre = sinBP + ' ($' + Math.round(c.precio).toLocaleString('es-AR') + ')' + (bp ? ' - BP' : '');
     }
   });
-  return { cols, servicio: idxServicio };
+  return { cols, servicio: idxServicio, anuladas: idxAnuladas };
 }
 
 function buildDashboard(tipos, diarias) {
@@ -307,7 +308,9 @@ function buildDashboard(tipos, diarias) {
   const dailyRaw = [];
   const dateDetail = []; // [{fecha, entradas:[{nombre,precio,qty,subtotal}], servicioDia, totalDia, recDia}]
 
+  let totalAnuladas = 0; // tickets devueltos / cancelados (columna ANULADAS)
   diarias.forEach(row => {
+    if (row[0] && CONFIG.COL_ANULADAS >= 0) totalAnuladas += Math.abs(parseFloat(row[CONFIG.COL_ANULADAS]) || 0);
     const totalDia = parseFloat(row[1]) || 0;
     if (!row[0] || totalDia === 0) return;
 
@@ -362,6 +365,7 @@ function buildDashboard(tipos, diarias) {
         <div class="tix-row"><span class="tix-label tix-main">Total de tickets</span><span class="tix-num tix-main">${totalTix}</span></div>
         <div class="tix-row"><span class="tix-label tix-sub">Todos los Bancos</span><span class="tix-num tix-sub">${stdTix}</span></div>
         <div class="tix-row"><span class="tix-label tix-sub">Banco Provincia</span><span class="tix-num tix-sub">${bpTix}</span></div>
+        <div class="tix-row"><span class="tix-label tix-sub">Devueltos / cancelados</span><span class="tix-num tix-sub">${totalAnuladas}</span></div>
         ${extraPacks > 0 ? `<div class="tix-row"><span class="tix-label tix-sub">Asistentes (incl. ${packsVendidos} packs x3)</span><span class="tix-num tix-sub">${asistentes}</span></div>` : ''}
       </div>
     </div>
@@ -566,6 +570,7 @@ async function loadData() {
     const layout = parseLayout(hoja[0] || [], hoja[1] || []);
     CONFIG.COL_TICKETS = layout.cols;
     CONFIG.COL_SERVICIO = layout.servicio;
+    CONFIG.COL_ANULADAS = layout.anuladas;
     const diarias = hoja.slice(2);
     document.getElementById('loading').style.display = 'none';
     document.getElementById('dashboard').style.display = 'block';
