@@ -354,7 +354,7 @@ function buildDashboard(tipos, diarias) {
   });
 
   // ── Asistentes esperados ──
-  // Los tickets totales ya vienen netos de anulados (columna B de la planilla = ventas - anuladas).
+  // Los tickets de cada tipo ya vienen netos de devoluciones (se descuentan a mano en la columna del tipo); la columna ANULADAS es solo informativa.
   // Los packs suman las personas extra (cada pack trae 3 entradas = 2 personas más que el ticket).
   let extraPacks = 0, packsVendidos = 0;
   Object.values(tipoMap).forEach(t => {
@@ -373,7 +373,7 @@ function buildDashboard(tipos, diarias) {
         <div class="tix-row"><span class="tix-label tix-main">Total de tickets</span><span class="tix-num tix-main">${totalTix}</span></div>
         <div class="tix-row"><span class="tix-label tix-sub">Todos los Bancos</span><span class="tix-num tix-sub">${stdTix}</span></div>
         <div class="tix-row"><span class="tix-label tix-sub">Banco Provincia</span><span class="tix-num tix-sub">${bpTix}</span></div>
-        ${CONFIG.COL_ANULADAS >= 0 ? `<div class="tix-row"><span class="tix-label tix-sub">Devueltos / cancelados (ya descontados)</span><span class="tix-num tix-sub">${totalAnuladas}</span></div>` : ''}
+        ${CONFIG.COL_ANULADAS >= 0 ? `<div class="tix-row"><span class="tix-label tix-sub">Devueltos / cancelados</span><span class="tix-num tix-sub">${totalAnuladas}</span></div>` : ''}
         ${extraPacks > 0 ? `<div class="tix-row"><span class="tix-label tix-sub">Asistentes (incl. ${packsVendidos} packs x3)</span><span class="tix-num tix-sub">${asistentes}</span></div>` : ''}
       </div>
     </div>
