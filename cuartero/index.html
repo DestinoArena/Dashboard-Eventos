@@ -353,13 +353,14 @@ function buildDashboard(tipos, diarias) {
     else { stdTix += t.vendidos; stdRec += t.recaudacion; }
   });
 
-  // ── Asistentes esperados (los packs entran con todas sus personas) ──
-  let asistentes = 0, packsVendidos = 0;
+  // ── Asistentes esperados ──
+  // Los tickets totales ya vienen netos de anulados (columna B de la planilla = ventas - anuladas).
+  // Los packs suman las personas extra (cada pack trae 3 entradas = 2 personas más que el ticket).
+  let extraPacks = 0, packsVendidos = 0;
   Object.values(tipoMap).forEach(t => {
-    asistentes += t.vendidos * t.personas;
-    if (t.personas > 1) packsVendidos += t.vendidos;
+    if (t.personas > 1) { packsVendidos += t.vendidos; extraPacks += t.vendidos * (t.personas - 1); }
   });
-  const extraPacks = asistentes - totalTix;
+  const asistentes = totalTix + extraPacks;
 
   const masVendido = Object.values(tipoMap).filter(t => t.vendidos > 0).sort((a,b) => b.vendidos - a.vendidos)[0];
   const ticketPromedio = totalTix > 0 ? totalRec / totalTix : 0;
@@ -372,7 +373,7 @@ function buildDashboard(tipos, diarias) {
         <div class="tix-row"><span class="tix-label tix-main">Total de tickets</span><span class="tix-num tix-main">${totalTix}</span></div>
         <div class="tix-row"><span class="tix-label tix-sub">Todos los Bancos</span><span class="tix-num tix-sub">${stdTix}</span></div>
         <div class="tix-row"><span class="tix-label tix-sub">Banco Provincia</span><span class="tix-num tix-sub">${bpTix}</span></div>
-        ${CONFIG.COL_ANULADAS >= 0 ? `<div class="tix-row"><span class="tix-label tix-sub">Devueltos / cancelados</span><span class="tix-num tix-sub">${totalAnuladas}</span></div>` : ''}
+        ${CONFIG.COL_ANULADAS >= 0 ? `<div class="tix-row"><span class="tix-label tix-sub">Devueltos / cancelados (ya descontados)</span><span class="tix-num tix-sub">${totalAnuladas}</span></div>` : ''}
         ${extraPacks > 0 ? `<div class="tix-row"><span class="tix-label tix-sub">Asistentes (incl. ${packsVendidos} packs x3)</span><span class="tix-num tix-sub">${asistentes}</span></div>` : ''}
       </div>
     </div>
