@@ -209,6 +209,8 @@ const CONFIG = {
   // (fila 2 = nombre, fila 3 = precio). Si agregás/cambiás una columna o un precio, el dashboard lo toma solo.
   COL_TICKETS: [],
   COL_SERVICIO: -1,
+  COL_ANULADAS: -1,   // se detecta solo: columna cuyo encabezado contiene "ANULAD"
+  TOTAL_HOJA: 0,      // total de la planilla (celda bajo la fila "Tickets vendidos", columna "TOTAL INGRESOS")
 };
 
 const SHEET_ID   = CONFIG.SHEET_ID;
@@ -267,10 +269,23 @@ function parseLayout(headers, prices) {
   for (let i = 3; i < fin; i++) {
     const nombre = String(headers[i] || '').trim();
     if (!nombre) continue;
-    cols.push({ col: i, nombre, precio: parsePesos(prices[i]) });
+    cols.push({ col: i, nombre, base: nombre, precio: parsePesos(prices[i]) });
   }
-  return { cols, servicio: idxServicio };
+  // Si dos columnas tienen el mismo nombre (ej. mismo ticket a otro precio), se distinguen por precio
+  const repetidos = {};
+  cols.forEach(c => { repetidos[c.base.toUpperCase()] = (repetidos[c.base.toUpperCase()] || 0) + 1; });
+  cols.forEach(c => {
+    if (repetidos[c.base.toUpperCase()] > 1) {
+      const bp = /\s*-\s*BP\s*$/i.test(c.base);
+      const sinBP = c.base.replace(/\s*-\s*BP\s*$/i, '');
+      c.nombre = sinBP + ' ($' + Math.round(c.precio).toLocaleString('es-AR') + ')' + (bp ? ' - BP' : '');
+    }
+  });
+  return { cols, servicio: idxServicio, anuladas: idxAnuladas };
 }
+
+// Solo las filas con fecha real cuentan como días de venta (ignora "Tickets vendidos", "Total de asistentes", etc.)
+function esFilaFecha(v) { return /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(String(v || '').trim()); }
 
 function buildDashboard(tipos, diarias) {
   // ── Capacidad máxima por tipo desde "Dataset Tipos De Tickets" ──
@@ -283,10 +298,10 @@ function buildDashboard(tipos, diarias) {
 
   const tipoMap = {};
   CONFIG.COL_TICKETS.forEach(ct => {
-    tipoMap[ct.nombre] = {
+    tipoMap[ct.col] = {
       nombre: ct.nombre,
       precio: ct.precio,
-      max: tipoMaxMap[ct.nombre.toUpperCase()] || 999,
+      max: tipoMaxMap[ct.base.toUpperCase()] || 999,
       vendidos: 0,
       recaudacion: 0,
       // Packs (ej. "PACK AMIGOS (3 tickets)"): 1 ticket vendido = 3 personas
@@ -298,10 +313,12 @@ function buildDashboard(tipos, diarias) {
   const dailyRaw = [];
   const dateDetail = []; // [{fecha, entradas:[{nombre,precio,qty,subtotal}], servicioDia, totalDia, recDia}]
 
+  let totalAnuladas = 0; // tickets devueltos / cancelados (columna ANULADAS)
   diarias.forEach(row => {
     const totalDia = parseFloat(row[1]) || 0;
-    // Solo filas de fecha real: ignora filas de totales ("Tickets vendidos", "Total de asistentes", etc.)
-    if (!row[0] || totalDia === 0 || !/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(String(row[0]).trim())) return;
+    if (!esFilaFecha(row[0])) return;
+    if (CONFIG.COL_ANULADAS >= 0) totalAnuladas += Math.abs(parseFloat(row[CONFIG.COL_ANULADAS]) || 0);
+    if (totalDia === 0) return;
 
     const fecha = row[0];
     const baseDia = parsePesos(row[2]);
@@ -316,8 +333,8 @@ function buildDashboard(tipos, diarias) {
       const qty = parseFloat(row[ct.col]) || 0;
       if (!qty) return;
       const subtotal = qty * ct.precio;
-      tipoMap[ct.nombre].vendidos += qty;
-      tipoMap[ct.nombre].recaudacion += subtotal;
+      tipoMap[ct.col].vendidos += qty;
+      tipoMap[ct.col].recaudacion += subtotal;
       entradas.push({ nombre: ct.nombre, precio: ct.precio, qty, subtotal });
     });
 
@@ -325,12 +342,14 @@ function buildDashboard(tipos, diarias) {
     dateDetail.push({ fecha, entradas, servicioDia, totalDia, recDia: baseDia + servicioDia });
   });
 
-  const totalRec = totalBaseRec + totalServicio;
+  // Recaudación total: toma el total que calcula la planilla; si no se encuentra, lo calcula por columnas
+  const totalCalculado = totalBaseRec + totalServicio;
+  const totalRec = CONFIG.TOTAL_HOJA > 0 ? CONFIG.TOTAL_HOJA : totalCalculado;
 
   // ── Banco Provincia vs Todos los Bancos ──
   let stdTix = 0, stdRec = 0, bpTix = 0, bpRec = 0;
   Object.values(tipoMap).forEach(t => {
-    if (t.nombre.includes(' - BP')) { bpTix += t.vendidos; bpRec += t.recaudacion; }
+    if (/-\s*BP\s*$/i.test(t.nombre)) { bpTix += t.vendidos; bpRec += t.recaudacion; }
     else { stdTix += t.vendidos; stdRec += t.recaudacion; }
   });
 
@@ -353,6 +372,7 @@ function buildDashboard(tipos, diarias) {
         <div class="tix-row"><span class="tix-label tix-main">Total de tickets</span><span class="tix-num tix-main">${totalTix}</span></div>
         <div class="tix-row"><span class="tix-label tix-sub">Todos los Bancos</span><span class="tix-num tix-sub">${stdTix}</span></div>
         <div class="tix-row"><span class="tix-label tix-sub">Banco Provincia</span><span class="tix-num tix-sub">${bpTix}</span></div>
+        ${CONFIG.COL_ANULADAS >= 0 ? `<div class="tix-row"><span class="tix-label tix-sub">Devueltos / cancelados</span><span class="tix-num tix-sub">${totalAnuladas}</span></div>` : ''}
         ${extraPacks > 0 ? `<div class="tix-row"><span class="tix-label tix-sub">Asistentes (incl. ${packsVendidos} packs x3)</span><span class="tix-num tix-sub">${asistentes}</span></div>` : ''}
       </div>
     </div>
@@ -362,7 +382,7 @@ function buildDashboard(tipos, diarias) {
   `;
 
   // ── Dona + Barras ──
-  const tiposArr = CONFIG.COL_TICKETS.map(ct => tipoMap[ct.nombre]).filter(t => t.vendidos > 0).sort((a,b) => b.vendidos - a.vendidos);
+  const tiposArr = CONFIG.COL_TICKETS.map(ct => tipoMap[ct.col]).filter(t => t.vendidos > 0).sort((a,b) => b.vendidos - a.vendidos);
   const labels = tiposArr.map(t => t.nombre);
   const cantidades = tiposArr.map(t => t.vendidos);
   const colores = tiposArr.map((_, i) => COLORS[i % COLORS.length]);
@@ -389,7 +409,7 @@ function buildDashboard(tipos, diarias) {
   });
 
   // ── Ocupación por tipo (solo tipos con capacidad real, no Acceso S/Cargo) ──
-  document.getElementById('progress-section').innerHTML = CONFIG.COL_TICKETS.map(ct => tipoMap[ct.nombre])
+  document.getElementById('progress-section').innerHTML = CONFIG.COL_TICKETS.map(ct => tipoMap[ct.col])
     .filter(t => t.vendidos > 0 && t.max < 900)
     .sort((a, b) => (a.vendidos >= a.max ? 1 : 0) - (b.vendidos >= b.max ? 1 : 0))
     .map(t => {
@@ -510,13 +530,20 @@ function buildDashboard(tipos, diarias) {
   // ── Nota de precios vigentes (VIP Standing / Opening), tomados de la fila de precios del Sheet ──
   const preciosNota = [];
   [['VIP STANDING', 'VIP Standing'], ['OPENING', 'Opening Early Pass'], ['PACK AMIGOS', 'Pack Amigos (3 tickets)']].forEach(([clave, etiqueta]) => {
-    const cols = CONFIG.COL_TICKETS.filter(ct => ct.nombre.toUpperCase().startsWith(clave) && !/-\s*BP\s*$/i.test(ct.nombre) && ct.precio > 0);
+    const cols = CONFIG.COL_TICKETS.filter(ct => ct.base.toUpperCase().startsWith(clave) && !/-\s*BP\s*$/i.test(ct.base) && ct.precio > 0);
     const vals = [...new Set(cols.map(ct => ct.precio))];
     if (vals.length) preciosNota.push(etiqueta + ' ' + vals.map(fmt).join(' / '));
   });
   document.getElementById('nota-precios').textContent = preciosNota.length
     ? 'Valores vigentes: ' + preciosNota.join(' · ') + ' (igual en Banco Provincia).'
     : '';
+  // Control: el total de la planilla debería coincidir con entradas + service calculados por columna
+  if (CONFIG.TOTAL_HOJA > 0 && Math.abs(CONFIG.TOTAL_HOJA - totalCalculado) > 1) {
+    const aviso = document.createElement('div');
+    aviso.style.cssText = 'color:var(--amber);margin-top:6px;';
+    aviso.textContent = 'Aviso: el total de la planilla (' + fmt(CONFIG.TOTAL_HOJA) + ') difiere en ' + fmt(Math.abs(CONFIG.TOTAL_HOJA - totalCalculado)) + ' de la suma por columnas (' + fmt(totalCalculado) + '). Revisá las fórmulas de la hoja.';
+    document.getElementById('nota-precios').appendChild(aviso);
+  }
 
   // ── Tabla detalle por fecha ──
   let htmlDetalle = '';
@@ -564,12 +591,17 @@ async function loadData() {
   try {
     const [tipos, hoja] = await Promise.all([
       fetchSheet("Dataset Tipos De Tickets!B2:D30"),
-      fetchSheet("Ventas Diarias!A2:AZ44"),
+      fetchSheet("Ventas Diarias!A2:AZ80"),
     ]);
     const layout = parseLayout(hoja[0] || [], hoja[1] || []);
     CONFIG.COL_TICKETS = layout.cols;
     CONFIG.COL_SERVICIO = layout.servicio;
+    CONFIG.COL_ANULADAS = layout.anuladas;
     const diarias = hoja.slice(2);
+    // Total de la planilla: fila que sigue a "Tickets vendidos", en la columna "TOTAL INGRESOS"
+    const colIngresos = Math.max(0, (hoja[0] || []).findIndex(h => /ingres/i.test(String(h || ''))));
+    const idxTot = diarias.findIndex(r => /tickets\s+vendidos/i.test(String(r[0] || '')));
+    CONFIG.TOTAL_HOJA = idxTot >= 0 ? parsePesos((diarias[idxTot + 1] || [])[colIngresos]) : 0;
     document.getElementById('loading').style.display = 'none';
     document.getElementById('dashboard').style.display = 'block';
     buildDashboard(tipos, diarias);
