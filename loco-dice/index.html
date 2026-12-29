@@ -83,6 +83,10 @@
   .metodo-block .m-rec { font-size:13px; color:var(--text2); margin-top:4px; font-family:'DM Mono',monospace; }
   .metodo-block.bp { border-color:rgba(200,241,53,0.25); background:var(--accent-dim); }
   .metodo-block.bp .m-tix { color:var(--accent); }
+  .metodo-block.vip { border-color:rgba(167,139,250,0.35); background:rgba(167,139,250,0.08); }
+  .metodo-block.vip .m-tix { color:#a78bfa; }
+  .metodo-block .m-sub { font-size:11px; color:var(--text3); margin-top:4px; font-family:'DM Mono',monospace; }
+  .metodo-bar-vip { background:#a78bfa; height:100%; }
   .metodo-bar-bg { background:var(--bg3);border-radius:4px;height:8px;overflow:hidden;margin-top:14px;display:flex; }
   .metodo-bar-std { background:#4d9fff; height:100%; }
   .metodo-bar-bp { background:var(--accent); height:100%; }
@@ -138,6 +142,11 @@
         <div class="card-title">Ocupación por tipo</div>
         <div id="progress-section"></div>
       </div>
+    </div>
+
+    <div class="chart-card" style="margin-bottom:12px;">
+      <div class="card-title">Entradas Generales vs VIP <span style="color:var(--text3);text-transform:none;letter-spacing:0;">· invitaciones incluidas</span></div>
+      <div id="general-vip"></div>
     </div>
 
     <div class="chart-card" style="margin-bottom:12px;">
@@ -288,7 +297,9 @@ function buildDashboard(tipos, diarias) {
   tipos.forEach(row => {
     const nombre = String(row[0] || '').trim().toUpperCase();
     if (!nombre || nombre === 'TOTAL') return;
-    tipoMaxMap[nombre] = parseFloat(row[2]) || 999;
+    const maxTipo = parseFloat(row[2]) || 999;
+    tipoMaxMap[nombre + '|' + Math.round(parsePesos(row[1]))] = maxTipo; // por nombre y precio (hay tickets con el mismo nombre)
+    tipoMaxMap[nombre] = maxTipo;
   });
 
   const tipoMap = {};
@@ -296,7 +307,7 @@ function buildDashboard(tipos, diarias) {
     tipoMap[ct.col] = {
       nombre: ct.nombre,
       precio: ct.precio,
-      max: tipoMaxMap[ct.base.toUpperCase()] || 999,
+      max: tipoMaxMap[ct.base.toUpperCase() + '|' + Math.round(ct.precio)] || tipoMaxMap[ct.base.toUpperCase()] || 999,
       vendidos: 0,
       recaudacion: 0,
       // Packs (ej. "BLACK FRIDAY 1+1+1 (3tickets)"): 1 ticket vendido = 3 personas
@@ -412,6 +423,38 @@ function buildDashboard(tipos, diarias) {
       <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${pct}%;background:${pct>=90?'#ff4d4d':pct>=60?'#ffb84d':'#c8f135'}"></div></div>
     </div>`;
   }).join('');
+
+  // ── General vs VIP (invitaciones incluidas) ──
+  // VIP = tipo con "VIP" en el nombre (VIP Standing y accesos VIP). Todo lo demás es General.
+  // Invitación = tipo con precio $0 (columnas ACCESO S/CARGO).
+  const cat = { general: {tix:0, inv:0, rec:0, asis:0}, vip: {tix:0, inv:0, rec:0, asis:0} };
+  Object.values(tipoMap).forEach(t => {
+    const c = /vip/i.test(t.nombre) ? cat.vip : cat.general;
+    c.tix += t.vendidos;
+    c.rec += t.recaudacion;
+    c.asis += t.vendidos * t.personas;
+    if (t.precio === 0) c.inv += t.vendidos;
+  });
+  const totGV = cat.general.tix + cat.vip.tix;
+  const pctVIP = totGV > 0 ? Math.round((cat.vip.tix / totGV) * 100) : 0;
+  const pctGEN = totGV > 0 ? 100 - pctVIP : 0;
+  const bloqueGV = (c, label, clase, pct) => `
+      <div class="metodo-block ${clase}">
+        <div class="m-label">${label}</div>
+        <div class="m-tix">${c.tix} tickets</div>
+        <div class="m-rec">${fmt(c.rec)} · ${pct}%</div>
+        <div class="m-sub">${c.tix - c.inv} pagos + ${c.inv} invitaciones${c.asis !== c.tix ? ' · ' + c.asis + ' asistentes' : ''}</div>
+      </div>`;
+  document.getElementById('general-vip').innerHTML = `
+    <div class="metodo-row">
+      ${bloqueGV(cat.general, 'Generales', '', pctGEN)}
+      ${bloqueGV(cat.vip, 'VIP', 'vip', pctVIP)}
+    </div>
+    <div class="metodo-bar-bg">
+      <div class="metodo-bar-std" style="width:${pctGEN}%"></div>
+      <div class="metodo-bar-vip" style="width:${pctVIP}%"></div>
+    </div>
+  `;
 
   // ── Ventas por método de pago ──
   const pctBP = totalTix > 0 ? Math.round((bpTix / totalTix) * 100) : 0;
@@ -562,7 +605,7 @@ function buildDashboard(tipos, diarias) {
 async function loadData() {
   try {
     const [tipos, hoja, totalHoja] = await Promise.all([
-      fetchSheet("Dataset Tipos De Tickets!B2:D30"),
+      fetchSheet("Dataset Tipos De Tickets!B2:D100"),
       fetchSheet("Ventas Diarias!A2:AZ117"),
       fetchSheet("Ventas Diarias!C119").catch(() => []),
     ]);
