@@ -141,6 +141,11 @@
     </div>
 
     <div class="chart-card" style="margin-bottom:12px;">
+      <div class="card-title">Entradas generales vs VIP (invitaciones incluidas)</div>
+      <div id="grupos-entrada"></div>
+    </div>
+
+    <div class="chart-card" style="margin-bottom:12px;">
       <div class="card-title">Ventas por método de pago</div>
       <div id="metodo-pago"></div>
     </div>
@@ -315,6 +320,8 @@ function buildDashboard(tipos, diarias) {
       vendidos: 0,
       recaudacion: 0,
       personas: personasPorTicket(ct.base),
+      grupo: /VIP|BACKSTAGE/i.test(ct.base) ? 'vip' : 'general',   // VIP (incluye Backstage) vs General
+      invitacion: /S\/CARGO|INVITA|CORTES/i.test(ct.base),          // accesos sin cargo = invitaciones
     };
   });
 
@@ -361,6 +368,18 @@ function buildDashboard(tipos, diarias) {
     if (/-\s*BP\s*$/i.test(t.nombre)) { bpTix += t.vendidos; bpRec += t.recaudacion; }
     else { stdTix += t.vendidos; stdRec += t.recaudacion; }
   });
+
+  // ── Generales vs VIP (las invitaciones entran en su grupo y se muestran aparte) ──
+  const grp = { general: { tix: 0, inv: 0, rec: 0 }, vip: { tix: 0, inv: 0, rec: 0 } };
+  Object.values(tipoMap).forEach(t => {
+    const g = grp[t.grupo];
+    g.tix += t.vendidos; g.rec += t.recaudacion;
+    if (t.invitacion) g.inv += t.vendidos;
+  });
+  const grpTotal = grp.general.tix + grp.vip.tix;
+  const pctVIP = grpTotal > 0 ? Math.round((grp.vip.tix / grpTotal) * 100) : 0;
+  const pctGEN = grpTotal > 0 ? 100 - pctVIP : 0;
+  const detalleGrupo = g => (g.tix - g.inv) + ' pagas' + (g.inv > 0 ? ' + ' + g.inv + ' invitaciones' : '');
 
   // ── Asistentes esperados (los packs entran con todas sus personas) ──
   let asistentes = 0, packsVendidos = 0;
@@ -428,6 +447,28 @@ function buildDashboard(tipos, diarias) {
       <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${pct}%;background:${pct>=90?'#ff4d4d':pct>=60?'#ffb84d':'#8b5cf6'}"></div></div>
     </div>`;
   }).join('');
+
+  // ── Generales vs VIP ──
+  document.getElementById('grupos-entrada').innerHTML = `
+    <div class="metodo-row">
+      <div class="metodo-block">
+        <div class="m-label">Entradas generales</div>
+        <div class="m-tix">${grp.general.tix} tickets</div>
+        <div class="m-rec">${detalleGrupo(grp.general)}</div>
+        <div class="m-rec">${fmt(grp.general.rec)} · ${pctGEN}%</div>
+      </div>
+      <div class="metodo-block bp">
+        <div class="m-label">Entradas VIP</div>
+        <div class="m-tix">${grp.vip.tix} tickets</div>
+        <div class="m-rec">${detalleGrupo(grp.vip)}</div>
+        <div class="m-rec">${fmt(grp.vip.rec)} · ${pctVIP}%</div>
+      </div>
+    </div>
+    <div class="metodo-bar-bg">
+      <div class="metodo-bar-std" style="width:${pctGEN}%"></div>
+      <div class="metodo-bar-bp" style="width:${pctVIP}%"></div>
+    </div>
+  `;
 
   // ── Ventas por método de pago ──
   const pctBP = totalTix > 0 ? Math.round((bpTix / totalTix) * 100) : 0;
