@@ -146,6 +146,11 @@
     </div>
 
     <div class="chart-card" style="margin-bottom:12px;">
+      <div class="card-title">Entradas por sector — General vs VIP (incluye invitaciones)</div>
+      <div id="sector-entradas"></div>
+    </div>
+
+    <div class="chart-card" style="margin-bottom:12px;">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
         <div class="card-title" style="margin-bottom:0;">Progresión de ventas por fecha</div>
         <div class="period-toggle" id="period-toggle">
@@ -443,6 +448,36 @@ function buildDashboard(tipos, diarias) {
     <div class="metodo-bar-bg">
       <div class="metodo-bar-std" style="width:${pctSTD}%"></div>
       <div class="metodo-bar-bp" style="width:${pctBP}%"></div>
+    </div>
+  `;
+
+  // ── General vs VIP (invitaciones = tickets a $0 / Acceso S/Cargo) ──
+  // VIP: nombre con "VIP" o "BACKSTAGE". General: el resto.
+  const sectores = { General: { pagas: 0, invit: 0, rec: 0 }, VIP: { pagas: 0, invit: 0, rec: 0 } };
+  Object.values(tipoMap).forEach(t => {
+    const sec = /VIP|BACKSTAGE/i.test(t.nombre) ? 'VIP' : 'General';
+    const esInvit = t.precio === 0 || /S\/\s*CARGO|INVITA/i.test(t.nombre);
+    const n = t.vendidos * t.personas;
+    if (esInvit) sectores[sec].invit += n; else sectores[sec].pagas += n;
+    sectores[sec].rec += t.recaudacion;
+  });
+  const totSector = sec => sectores[sec].pagas + sectores[sec].invit;
+  const totEntradas = totSector('General') + totSector('VIP');
+  const pctVIP = totEntradas > 0 ? Math.round((totSector('VIP') / totEntradas) * 100) : 0;
+  const pctGen = totEntradas > 0 ? 100 - pctVIP : 0;
+  const bloqueSector = (sec, cls, pct) => `
+      <div class="metodo-block${cls}">
+        <div class="m-label">${sec}</div>
+        <div class="m-tix">${totSector(sec)} entradas</div>
+        <div class="m-rec">${sectores[sec].pagas} pagas · ${sectores[sec].invit} invitaciones · ${pct}%</div>
+        <div class="m-rec">${fmt(sectores[sec].rec)} en entradas</div>
+      </div>`;
+  document.getElementById('sector-entradas').innerHTML = `
+    <div class="metodo-row">${bloqueSector('General', '', pctGen)}${bloqueSector('VIP', ' bp', pctVIP)}
+    </div>
+    <div class="metodo-bar-bg">
+      <div class="metodo-bar-std" style="width:${pctGen}%"></div>
+      <div class="metodo-bar-bp" style="width:${pctVIP}%"></div>
     </div>
   `;
 
