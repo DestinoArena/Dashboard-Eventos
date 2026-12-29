@@ -83,6 +83,10 @@
   .metodo-block .m-rec { font-size:13px; color:var(--text2); margin-top:4px; font-family:'DM Mono',monospace; }
   .metodo-block.bp { border-color:rgba(139,92,246,0.25); background:var(--accent-dim); }
   .metodo-block.bp .m-tix { color:var(--accent-text); }
+  .metodo-block.vip { border-color:rgba(167,139,250,0.35); background:rgba(167,139,250,0.08); }
+  .metodo-block.vip .m-tix { color:#a78bfa; }
+  .metodo-block .m-sub { font-size:11px; color:var(--text3); margin-top:4px; font-family:'DM Mono',monospace; }
+  .metodo-bar-vip { background:#a78bfa; height:100%; }
   .metodo-bar-bg { background:var(--bg3);border-radius:4px;height:8px;overflow:hidden;margin-top:14px;display:flex; }
   .metodo-bar-std { background:#9c9c98; height:100%; }
   .metodo-bar-bp { background:var(--accent); height:100%; }
@@ -124,6 +128,10 @@
   <div id="error-msg"></div>
   <div id="dashboard">
     <div class="kpi-grid" id="kpi-grid"></div>
+    <div class="chart-card" style="margin-bottom:12px;">
+      <div class="card-title">Entradas Generales vs VIP <span style="color:var(--text3);text-transform:none;letter-spacing:0;">· invitaciones incluidas</span></div>
+      <div id="general-vip"></div>
+    </div>
     <div class="charts-row">
       <div class="chart-card">
         <div class="card-title">Tickets vendidos por tipo</div>
@@ -143,11 +151,6 @@
     <div class="chart-card" style="margin-bottom:12px;">
       <div class="card-title">Ventas por método de pago</div>
       <div id="metodo-pago"></div>
-    </div>
-
-    <div class="chart-card" style="margin-bottom:12px;">
-      <div class="card-title">Entradas por sector — General vs VIP (incluye invitaciones)</div>
-      <div id="sector-entradas"></div>
     </div>
 
     <div class="chart-card" style="margin-bottom:12px;">
@@ -429,6 +432,38 @@ function buildDashboard(tipos, diarias) {
     </div>`;
   }).join('');
 
+  // ── General vs VIP (invitaciones incluidas) ──
+  // VIP = tipo con "VIP" (o "BACKSTAGE") en el nombre: VIP Standing y accesos VIP. Todo lo demás es General.
+  // Invitación = tipo con precio $0 (columnas ACCESO S/CARGO / FREE).
+  const cat = { general: {tix:0, inv:0, rec:0, asis:0}, vip: {tix:0, inv:0, rec:0, asis:0} };
+  Object.values(tipoMap).forEach(t => {
+    const c = /vip|backstage/i.test(t.nombre) ? cat.vip : cat.general;
+    c.tix += t.vendidos;
+    c.rec += t.recaudacion;
+    c.asis += t.vendidos * t.personas;
+    if (t.precio === 0) c.inv += t.vendidos;
+  });
+  const totGV = cat.general.tix + cat.vip.tix;
+  const pctVIP = totGV > 0 ? Math.round((cat.vip.tix / totGV) * 100) : 0;
+  const pctGEN = totGV > 0 ? 100 - pctVIP : 0;
+  const bloqueGV = (c, label, clase, pct) => `
+      <div class="metodo-block ${clase}">
+        <div class="m-label">${label}</div>
+        <div class="m-tix">${c.tix} tickets</div>
+        <div class="m-rec">${fmt(c.rec)} · ${pct}%</div>
+        <div class="m-sub">${c.tix - c.inv} pagos + ${c.inv} invitaciones${c.asis !== c.tix ? ' · ' + c.asis + ' asistentes' : ''}</div>
+      </div>`;
+  document.getElementById('general-vip').innerHTML = `
+    <div class="metodo-row">
+      ${bloqueGV(cat.general, 'Generales', '', pctGEN)}
+      ${bloqueGV(cat.vip, 'VIP', 'vip', pctVIP)}
+    </div>
+    <div class="metodo-bar-bg">
+      <div class="metodo-bar-std" style="width:${pctGEN}%"></div>
+      <div class="metodo-bar-vip" style="width:${pctVIP}%"></div>
+    </div>
+  `;
+
   // ── Ventas por método de pago ──
   const pctBP = totalTix > 0 ? Math.round((bpTix / totalTix) * 100) : 0;
   const pctSTD = 100 - pctBP;
@@ -448,36 +483,6 @@ function buildDashboard(tipos, diarias) {
     <div class="metodo-bar-bg">
       <div class="metodo-bar-std" style="width:${pctSTD}%"></div>
       <div class="metodo-bar-bp" style="width:${pctBP}%"></div>
-    </div>
-  `;
-
-  // ── General vs VIP (invitaciones = tickets a $0 / Acceso S/Cargo) ──
-  // VIP: nombre con "VIP" o "BACKSTAGE". General: el resto.
-  const sectores = { General: { pagas: 0, invit: 0, rec: 0 }, VIP: { pagas: 0, invit: 0, rec: 0 } };
-  Object.values(tipoMap).forEach(t => {
-    const sec = /VIP|BACKSTAGE/i.test(t.nombre) ? 'VIP' : 'General';
-    const esInvit = t.precio === 0 || /S\/\s*CARGO|INVITA/i.test(t.nombre);
-    const n = t.vendidos * t.personas;
-    if (esInvit) sectores[sec].invit += n; else sectores[sec].pagas += n;
-    sectores[sec].rec += t.recaudacion;
-  });
-  const totSector = sec => sectores[sec].pagas + sectores[sec].invit;
-  const totEntradas = totSector('General') + totSector('VIP');
-  const pctVIP = totEntradas > 0 ? Math.round((totSector('VIP') / totEntradas) * 100) : 0;
-  const pctGen = totEntradas > 0 ? 100 - pctVIP : 0;
-  const bloqueSector = (sec, cls, pct) => `
-      <div class="metodo-block${cls}">
-        <div class="m-label">${sec}</div>
-        <div class="m-tix">${totSector(sec)} entradas</div>
-        <div class="m-rec">${sectores[sec].pagas} pagas · ${sectores[sec].invit} invitaciones · ${pct}%</div>
-        <div class="m-rec">${fmt(sectores[sec].rec)} en entradas</div>
-      </div>`;
-  document.getElementById('sector-entradas').innerHTML = `
-    <div class="metodo-row">${bloqueSector('General', '', pctGen)}${bloqueSector('VIP', ' bp', pctVIP)}
-    </div>
-    <div class="metodo-bar-bg">
-      <div class="metodo-bar-std" style="width:${pctGen}%"></div>
-      <div class="metodo-bar-bp" style="width:${pctVIP}%"></div>
     </div>
   `;
 
