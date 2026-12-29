@@ -141,6 +141,11 @@
     </div>
 
     <div class="chart-card" style="margin-bottom:12px;">
+      <div class="card-title">Entradas generales vs VIP <span style="text-transform:none;letter-spacing:0;color:var(--text3);">(invitaciones incluidas)</span></div>
+      <div id="categoria-entradas"></div>
+    </div>
+
+    <div class="chart-card" style="margin-bottom:12px;">
       <div class="card-title">Ventas por método de pago</div>
       <div id="metodo-pago"></div>
     </div>
@@ -441,6 +446,40 @@ function buildDashboard(tipos, diarias) {
       <div class="metodo-bar-std" style="width:${pctSTD}%"></div>
       <div class="metodo-bar-bp" style="width:${pctBP}%"></div>
     </div>
+  `;
+
+  // ── Entradas generales vs VIP (las invitaciones "ACCESO S/CARGO" entran en su categoría) ──
+  const esInvitacion = n => /s\/\s*cargo|sin\s*cargo|invitaci/i.test(n);
+  const grupos = { gen: { tix:0, pers:0, rec:0, inv:0 }, vip: { tix:0, pers:0, rec:0, inv:0 }, back: { tix:0, pers:0, rec:0, inv:0 } };
+  Object.values(tipoMap).forEach(t => {
+    const g = grupos[/backstage/i.test(t.nombre) ? 'back' : /vip/i.test(t.nombre) ? 'vip' : 'gen'];
+    g.tix += t.vendidos; g.pers += t.vendidos * t.personas; g.rec += t.recaudacion;
+    if (esInvitacion(t.nombre)) g.inv += t.vendidos;
+  });
+  const totCat = grupos.gen.tix + grupos.vip.tix + grupos.back.tix;
+  const pctVIP = totCat > 0 ? Math.round((grupos.vip.tix / totCat) * 100) : 0;
+  const pctGEN = totCat > 0 ? 100 - pctVIP - Math.round((grupos.back.tix / totCat) * 100) : 0;
+  const detCat = g => `${g.pers} personas · ` + (g.inv > 0 ? `${g.inv} invitaci${g.inv === 1 ? 'ón' : 'ones'} incluida${g.inv === 1 ? '' : 's'}` : 'sin invitaciones');
+  document.getElementById('categoria-entradas').innerHTML = `
+    <div class="metodo-row">
+      <div class="metodo-block">
+        <div class="m-label">Entradas generales</div>
+        <div class="m-tix">${grupos.gen.tix} tickets</div>
+        <div class="m-rec">${fmt(grupos.gen.rec)} · ${pctGEN}%</div>
+        <div class="m-rec" style="margin-top:4px;">${detCat(grupos.gen)}</div>
+      </div>
+      <div class="metodo-block bp">
+        <div class="m-label">Entradas VIP</div>
+        <div class="m-tix">${grupos.vip.tix} tickets</div>
+        <div class="m-rec">${fmt(grupos.vip.rec)} · ${pctVIP}%</div>
+        <div class="m-rec" style="margin-top:4px;">${detCat(grupos.vip)}</div>
+      </div>
+    </div>
+    <div class="metodo-bar-bg">
+      <div class="metodo-bar-std" style="width:${pctGEN}%"></div>
+      <div class="metodo-bar-bp" style="width:${pctVIP}%"></div>
+    </div>
+    ${grupos.back.tix > 0 ? `<div class="m-rec" style="margin-top:10px;">Backstage (aparte): ${grupos.back.tix} ${grupos.back.tix === 1 ? 'acceso' : 'accesos'}</div>` : ''}
   `;
 
   // ── Progresión por fecha ──
