@@ -436,12 +436,18 @@ function buildDashboard(tipos, diarias) {
   // VIP = tipo con "VIP" (o "BACKSTAGE") en el nombre: VIP Standing y accesos VIP. Todo lo demás es General.
   // Invitación = tipo con precio $0 (columnas ACCESO S/CARGO / FREE).
   const cat = { general: {tix:0, inv:0, rec:0, asis:0}, vip: {tix:0, inv:0, rec:0, asis:0} };
+  // Dentro de VIP se separa VIP Standing de VIP Standing de Mesas (nombre con "MESA")
+  const vipSub = { standing: {tix:0, rec:0}, mesas: {tix:0, rec:0} };
   Object.values(tipoMap).forEach(t => {
     const c = /vip|backstage/i.test(t.nombre) ? cat.vip : cat.general;
     c.tix += t.vendidos;
     c.rec += t.recaudacion;
     c.asis += t.vendidos * t.personas;
     if (t.precio === 0) c.inv += t.vendidos;
+    if (c === cat.vip && t.precio > 0) {
+      const sub = /mesa/i.test(t.nombre) ? vipSub.mesas : vipSub.standing;
+      sub.tix += t.vendidos; sub.rec += t.recaudacion;
+    }
   });
   const totGV = cat.general.tix + cat.vip.tix;
   const pctVIP = totGV > 0 ? Math.round((cat.vip.tix / totGV) * 100) : 0;
@@ -452,6 +458,7 @@ function buildDashboard(tipos, diarias) {
         <div class="m-tix">${c.tix} tickets</div>
         <div class="m-rec">${fmt(c.rec)} · ${pct}%</div>
         <div class="m-sub">${c.tix - c.inv} pagos + ${c.inv} invitaciones${c.asis !== c.tix ? ' · ' + c.asis + ' asistentes' : ''}</div>
+        ${clase === 'vip' && vipSub.mesas.tix > 0 ? `<div class="m-sub">VIP Standing ${vipSub.standing.tix} (${fmt(vipSub.standing.rec)}) · VIP Mesas ${vipSub.mesas.tix} (${fmt(vipSub.mesas.rec)})</div>` : ''}
       </div>`;
   document.getElementById('general-vip').innerHTML = `
     <div class="metodo-row">
