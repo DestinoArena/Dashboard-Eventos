@@ -427,8 +427,7 @@ function buildDashboard(tipos, diarias) {
 
   // ── Ocupación por tipo (solo tipos con capacidad real, no Acceso S/Cargo) ──
   document.getElementById('progress-section').innerHTML = CONFIG.COL_TICKETS.map(ct => tipoMap[ct.col])
-    .filter(t => t.vendidos > 0 && t.max < 900)
-    .sort((a, b) => (a.vendidos >= a.max ? 1 : 0) - (b.vendidos >= b.max ? 1 : 0))
+    .filter(t => t.vendidos > 0 && t.max < 900 && t.vendidos < t.max)   // los sold out no se muestran
     .map(t => {
     const pct = Math.min(100, Math.round((t.vendidos / t.max) * 100));
     return `<div style="margin-bottom:14px;">
@@ -561,6 +560,7 @@ function buildDashboard(tipos, diarias) {
   document.getElementById('tabla-body').innerHTML = tiposArr.map((t, i) => {
     const pct = totalBaseRec > 0 ? Math.round((t.recaudacion / totalBaseRec) * 100) : 0;
     const agotado = t.max < 900 && t.vendidos >= t.max;
+    if (agotado) return '';   // los sold out no se listan (los totales siguen incluyéndolos)
     const badge = agotado ? '<span class="badge badge-red">Agotado</span>' : t.precio === 0 ? '<span class="badge badge-blue">Gratuito</span>' : '<span class="badge badge-green">Activo</span>';
     return `<tr>
       <td><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${colores[i]};margin-right:8px;"></span>${t.nombre}</td>
@@ -572,6 +572,7 @@ function buildDashboard(tipos, diarias) {
       <td>${badge}</td>
     </tr>`;
   }).join('')
+    + (tiposArr.some(t => t.max < 900 && t.vendidos >= t.max) ? `<tr><td colspan="7" style="color:var(--text3);font-size:11px;font-style:italic;">Los tickets agotados no se listan; los totales los incluyen.</td></tr>` : '')
     + `<tr><td style="color:var(--text2);">Subtotal entradas</td><td>—</td><td style="font-family:'DM Mono',monospace;">${totalTix}</td><td>—</td><td style="font-family:'DM Mono',monospace;">${fmt(totalBaseRec)}</td><td style="font-family:'DM Mono',monospace;color:#9c9c98;">100%</td><td>—</td></tr>`
     + `<tr><td style="color:var(--amber);font-style:italic;">Cargo por servicio (15%)</td><td>—</td><td>—</td><td>—</td><td style="font-family:'DM Mono',monospace;color:var(--amber);">${fmt(totalServicio)}</td><td>—</td><td>—</td></tr>`
     + `<tr class="total-row"><td>Total</td><td>—</td><td>${totalTix}</td><td>—</td><td>${fmt(totalRec)}</td><td>—</td><td>—</td></tr>`;
