@@ -449,11 +449,11 @@ function buildDashboard(tipos, diarias) {
   `;
 
   // ── General vs VIP (invitaciones incluidas) ──
-  // VIP = tipo con "VIP" en el nombre (VIP Standing y accesos VIP). Todo lo demás es General.
+  // VIP = tipo con "VIP" o "ALL ACCESS" en el nombre (VIP Standing, VIP Front, All Access). Todo lo demás es General.
   // Invitación = tipo con precio $0 (columnas ACCESO S/CARGO).
   const cat = { general: {tix:0, inv:0, rec:0, asis:0}, vip: {tix:0, inv:0, rec:0, asis:0} };
   Object.values(tipoMap).forEach(t => {
-    const c = /vip/i.test(t.nombre) ? cat.vip : cat.general;
+    const c = /vip|all\s*access/i.test(t.nombre) ? cat.vip : cat.general;
     c.tix += t.vendidos;
     c.rec += t.recaudacion;
     c.asis += t.vendidos * t.personas;
